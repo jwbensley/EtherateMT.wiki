@@ -21,6 +21,9 @@ struct proto raw_prot
 
 Linux/net/can/raw.c
 raw_sendmsg()
+
+Linux/net/packet/af_packet.h
+static const struct proto_ops packet_ops
 ```
 
 `socket()` Calls:
@@ -67,4 +70,10 @@ sendto() > sock_sendmsg()
 
             Linux/net/can/raw.c
             raw_sendmsg()
+
+            Linux/net/packet/af_packet.c
+            packet_sendmsg() > tpacket_snd()
+
+               Linux/net/packet/af_packet.c
+               tpacket_snd()
 ```
