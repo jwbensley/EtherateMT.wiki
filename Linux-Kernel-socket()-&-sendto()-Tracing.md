@@ -163,6 +163,19 @@ struct sock {
 	void                    (*sk_destruct)(struct sock *sk);
 };
 
+
+Linux/include/linux/socket.h
+struct msghdr {
+        void            *msg_name;      /* ptr to socket address structure */
+        int             msg_namelen;    /* size of socket address structure */
+        struct iov_iter msg_iter;       /* data */
+        void            *msg_control;   /* ancillary data */
+        __kernel_size_t msg_controllen; /* ancillary data buffer length */
+        unsigned int    msg_flags;      /* flags on received message */
+        struct kiocb    *msg_iocb;      /* ptr to iocb for async requests */
+}
+
+
 Linux/include/linux/net.h
 struct proto_ops {
 	int		family;
