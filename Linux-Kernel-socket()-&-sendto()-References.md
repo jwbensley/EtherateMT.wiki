@@ -805,6 +805,58 @@ static const struct net_proto_family packet_family_ops = {
 };
 
 
+Linux/drivers/net/ethernet/intel/ixgbe/ixgbe_main.c
+static const struct net_device_ops ixgbe_netdev_ops = {
+        .ndo_open               = ixgbe_open,
+        .ndo_stop               = ixgbe_close,
+        .ndo_start_xmit         = ixgbe_xmit_frame,
+        .ndo_select_queue       = ixgbe_select_queue,
+        .ndo_set_rx_mode        = ixgbe_set_rx_mode,
+        .ndo_validate_addr      = eth_validate_addr,
+        .ndo_set_mac_address    = ixgbe_set_mac,
+        .ndo_change_mtu         = ixgbe_change_mtu,
+        .ndo_tx_timeout         = ixgbe_tx_timeout,
+        .ndo_set_tx_maxrate     = ixgbe_tx_maxrate,
+        .ndo_vlan_rx_add_vid    = ixgbe_vlan_rx_add_vid,
+        .ndo_vlan_rx_kill_vid   = ixgbe_vlan_rx_kill_vid,
+        .ndo_do_ioctl           = ixgbe_ioctl,
+        .ndo_set_vf_mac         = ixgbe_ndo_set_vf_mac,
+        .ndo_set_vf_vlan        = ixgbe_ndo_set_vf_vlan,
+        .ndo_set_vf_rate        = ixgbe_ndo_set_vf_bw,
+        .ndo_set_vf_spoofchk    = ixgbe_ndo_set_vf_spoofchk,
+        .ndo_set_vf_rss_query_en = ixgbe_ndo_set_vf_rss_query_en,
+        .ndo_set_vf_trust       = ixgbe_ndo_set_vf_trust,
+        .ndo_get_vf_config      = ixgbe_ndo_get_vf_config,
+        .ndo_get_stats64        = ixgbe_get_stats64,
+        .ndo_setup_tc           = __ixgbe_setup_tc,
+#ifdef CONFIG_NET_POLL_CONTROLLER
+        .ndo_poll_controller    = ixgbe_netpoll,
+#endif
+#ifdef CONFIG_NET_RX_BUSY_POLL
+        .ndo_busy_poll          = ixgbe_low_latency_recv,
+#endif
+#ifdef IXGBE_FCOE
+        .ndo_fcoe_ddp_setup = ixgbe_fcoe_ddp_get,
+        .ndo_fcoe_ddp_target = ixgbe_fcoe_ddp_target,
+        .ndo_fcoe_ddp_done = ixgbe_fcoe_ddp_put,
+        .ndo_fcoe_enable = ixgbe_fcoe_enable,
+        .ndo_fcoe_disable = ixgbe_fcoe_disable,
+        .ndo_fcoe_get_wwn = ixgbe_fcoe_get_wwn,
+        .ndo_fcoe_get_hbainfo = ixgbe_fcoe_get_hbainfo,
+#endif /* IXGBE_FCOE */
+        .ndo_set_features = ixgbe_set_features,
+        .ndo_fix_features = ixgbe_fix_features,
+        .ndo_fdb_add            = ixgbe_ndo_fdb_add,
+        .ndo_bridge_setlink     = ixgbe_ndo_bridge_setlink,
+        .ndo_bridge_getlink     = ixgbe_ndo_bridge_getlink,
+        .ndo_dfwd_add_station   = ixgbe_fwd_add,
+        .ndo_dfwd_del_station   = ixgbe_fwd_del,
+        .ndo_udp_tunnel_add     = ixgbe_add_udp_tunnel_port,
+        .ndo_udp_tunnel_del     = ixgbe_del_udp_tunnel_port,
+        .ndo_features_check     = ixgbe_features_check,
+};
+
+
 For comparison, non af_packet references:
 
 Linux/net/ipv4/af_inet.h
