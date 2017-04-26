@@ -1,8 +1,72 @@
-Definitions:
+Definitions (taken from Kernel 4.4.0):
+
+EtherateMT calls `socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL))` so `Linux/net/packet/af_packet.c` is used, the `struct proto_ops` from above is used to define the socket virtual functions referencing the functions in `af_packet.c` so that fanout groups and TR/RX rings can be used:
+
+`socket()` Calls:
+```
+
+Linux/net/socket.h
+sock_create() > __sock_create()
+
+    Linux/net/socket.h
+    > __sock_create() > sock_alloc()
+
+        Linux/net/socket.h
+        > sock_alloc()
+        < sock_alloc()
+```
+
+`sendto()` Calls:
+```
+Linux/net/socket.c
+sendto() > sock_sendmsg()
+
+    Linux/net/socket.c
+    sock_sendmsg() >  security_socket_sendmsg()		
+
+        Linux/security/security.c
+        security_socket_sendmsg() > call_int_hook()
+
+            Linux/security/security.c
+            call_int_hook() > return
+
+        Linux/security/security.c
+        security_socket_sendmsg() > return
+
+    Linux/net/source.c
+    sock_sendmsg() > sock_sendmsg_nosec()
+
+        Linux/net/source.c
+        sock_sendmsg_nosec() > sock->ops->sendmsg() > inet_sendmsg()
+
+            // If using IPv4 for example
+            Linux/net/ipv4/af_inet.h
+            inet_sendmsg() >  sock_rps_record_flow()
+
+                Linux/net/sock.h
+                sock_rps_record_flow()
+
+            // If using raw sockets like the original Etherate, transmission processing would start here...
+            Linux/net/can/raw.c
+            raw_sendmsg()
+
+            /* Instead we are using AF_PACKET (which ultimately means PF_PACKET but it forces the Kernel to use
+               af_packet.c) so this is there the process for packet forwarding forks off from the normal Kernel
+               assisted IPV4/6/UDP/TCP protocols:
+            */
+            Linux/net/packet/af_packet.c
+            packet_sendmsg() > tpacket_snd()
+
+               Linux/net/packet/af_packet.c
+               tpacket_snd()
+```
+
 
 ```
 libc socket syscall:
 https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/unix/sysv/linux/x86_64/syscalls.list;h=889193ba7653e097037ea3ec75a07a1cbd3ffa70;hb=HEAD
+
+
 
 Linux/include/linux/net.h
 struct socket {
@@ -20,6 +84,8 @@ struct socket {
         struct sock             *sk;
         const struct proto_ops  *ops;
 };
+
+
 
 Linux/include/net/sock.h
 struct sock {
@@ -236,6 +302,7 @@ struct proto_ops {
 };
 
 
+
 Linux/include/linux/sk_buff.h
 struct sk_buff {
 	union {
@@ -405,17 +472,273 @@ struct sk_buff {
 };
 
 
-Linux/net/ipv4/af_inet.h
-struct proto_ops inet_sockraw_ops
 
-Linux/net/ipv4/af_inet.h
-struct inet_protosw inetsw_array
+Linux/include/linux/netdev.h
+struct net_device
+struct net_device {
+        char                    name[IFNAMSIZ];
+        struct hlist_node       name_hlist;
+        char                    *ifalias;
+        /*
+         *      I/O specific fields
+         *      FIXME: Merge these and struct ifmap into one
+         */
+        unsigned long           mem_end;
+        unsigned long           mem_start;
+        unsigned long           base_addr;
+        int                     irq;
 
-Linux/net/ipv4/af_inet.h
-struct proto raw_prot
+        atomic_t                carrier_changes;
 
-Linux/net/can/raw.c
-raw_sendmsg()
+        /*
+         *      Some hardware also needs these fields (state,dev_list,
+         *      napi_list,unreg_list,close_list) but they are not
+         *      part of the usual set specified in Space.c.
+         */
+
+        unsigned long           state;
+
+        struct list_head        dev_list;
+        struct list_head        napi_list;
+        struct list_head        unreg_list;
+        struct list_head        close_list;
+        struct list_head        ptype_all;
+        struct list_head        ptype_specific;
+
+        struct {
+                struct list_head upper;
+                struct list_head lower;
+        } adj_list;
+
+        netdev_features_t       features;
+        netdev_features_t       hw_features;
+        netdev_features_t       wanted_features;
+        netdev_features_t       vlan_features;
+        netdev_features_t       hw_enc_features;
+        netdev_features_t       mpls_features;
+        netdev_features_t       gso_partial_features;
+
+        int                     ifindex;
+        int                     group;
+
+        struct net_device_stats stats;
+
+        atomic_long_t           rx_dropped;
+        atomic_long_t           tx_dropped;
+        atomic_long_t           rx_nohandler;
+
+#ifdef CONFIG_WIRELESS_EXT
+        const struct iw_handler_def *wireless_handlers;
+        struct iw_public_data   *wireless_data;
+#endif
+        const struct net_device_ops *netdev_ops;
+        const struct ethtool_ops *ethtool_ops;
+#ifdef CONFIG_NET_SWITCHDEV
+        const struct switchdev_ops *switchdev_ops;
+#endif
+#ifdef CONFIG_NET_L3_MASTER_DEV
+        const struct l3mdev_ops *l3mdev_ops;
+#endif
+#if IS_ENABLED(CONFIG_IPV6)
+        const struct ndisc_ops *ndisc_ops;
+#endif
+
+        const struct header_ops *header_ops;
+
+        unsigned int            flags;
+        unsigned int            priv_flags;
+
+        unsigned short          gflags;
+        unsigned short          padded;
+
+        unsigned char           operstate;
+        unsigned char           link_mode;
+
+        unsigned char           if_port;
+        unsigned char           dma;
+
+        unsigned int            mtu;
+        unsigned int            min_mtu;
+        unsigned int            max_mtu;
+        unsigned short          type;
+        unsigned short          hard_header_len;
+        unsigned short          min_header_len;
+
+        unsigned short          needed_headroom;
+        unsigned short          needed_tailroom;
+
+        /* Interface address info. */
+        unsigned char           perm_addr[MAX_ADDR_LEN];
+        unsigned char           addr_assign_type;
+        unsigned char           addr_len;
+        unsigned short          neigh_priv_len;
+        unsigned short          dev_id;
+        unsigned short          dev_port;
+        spinlock_t              addr_list_lock;
+        unsigned char           name_assign_type;
+        bool                    uc_promisc;
+        struct netdev_hw_addr_list      uc;
+        struct netdev_hw_addr_list      mc;
+        struct netdev_hw_addr_list      dev_addrs;
+
+#ifdef CONFIG_SYSFS
+        struct kset             *queues_kset;
+#endif
+        unsigned int            promiscuity;
+        unsigned int            allmulti;
+
+
+        /* Protocol-specific pointers */
+
+#if IS_ENABLED(CONFIG_VLAN_8021Q)
+        struct vlan_info __rcu  *vlan_info;
+#endif
+#if IS_ENABLED(CONFIG_NET_DSA)
+        struct dsa_switch_tree  *dsa_ptr;
+#endif
+#if IS_ENABLED(CONFIG_TIPC)
+        struct tipc_bearer __rcu *tipc_ptr;
+#endif
+        void                    *atalk_ptr;
+        struct in_device __rcu  *ip_ptr;
+        struct dn_dev __rcu     *dn_ptr;
+        struct inet6_dev __rcu  *ip6_ptr;
+        void                    *ax25_ptr;
+        struct wireless_dev     *ieee80211_ptr;
+        struct wpan_dev         *ieee802154_ptr;
+#if IS_ENABLED(CONFIG_MPLS_ROUTING)
+        struct mpls_dev __rcu   *mpls_ptr;
+#endif
+
+/*
+ * Cache lines mostly used on receive path (including eth_type_trans())
+ */
+        unsigned long           last_rx;
+
+        /* Interface address info used in eth_type_trans() */
+        unsigned char           *dev_addr;
+
+#ifdef CONFIG_SYSFS
+        struct netdev_rx_queue  *_rx;
+
+        unsigned int            num_rx_queues;
+        unsigned int            real_num_rx_queues;
+#endif
+
+        unsigned long           gro_flush_timeout;
+        rx_handler_func_t __rcu *rx_handler;
+        void __rcu              *rx_handler_data;
+
+#ifdef CONFIG_NET_CLS_ACT
+        struct tcf_proto __rcu  *ingress_cl_list;
+#endif
+        struct netdev_queue __rcu *ingress_queue;
+#ifdef CONFIG_NETFILTER_INGRESS
+        struct nf_hook_entry __rcu *nf_hooks_ingress;
+#endif
+
+        unsigned char           broadcast[MAX_ADDR_LEN];
+#ifdef CONFIG_RFS_ACCEL
+        struct cpu_rmap         *rx_cpu_rmap;
+#endif
+        struct hlist_node       index_hlist;
+
+/*
+ * Cache lines mostly used on transmit path
+ */
+        struct netdev_queue     *_tx ____cacheline_aligned_in_smp;
+        unsigned int            num_tx_queues;
+        unsigned int            real_num_tx_queues;
+        struct Qdisc            *qdisc;
+#ifdef CONFIG_NET_SCHED
+        DECLARE_HASHTABLE       (qdisc_hash, 4);
+#endif
+        unsigned long           tx_queue_len;
+        spinlock_t              tx_global_lock;
+        int                     watchdog_timeo;
+
+#ifdef CONFIG_XPS
+        struct xps_dev_maps __rcu *xps_maps;
+#endif
+#ifdef CONFIG_NET_CLS_ACT
+        struct tcf_proto __rcu  *egress_cl_list;
+#endif
+
+        /* These may be needed for future network-power-down code. */
+        struct timer_list       watchdog_timer;
+
+        int __percpu            *pcpu_refcnt;
+        struct list_head        todo_list;
+
+        struct list_head        link_watch_list;
+
+        enum { NETREG_UNINITIALIZED=0,
+               NETREG_REGISTERED,       /* completed register_netdevice */
+               NETREG_UNREGISTERING,    /* called unregister_netdevice */
+               NETREG_UNREGISTERED,     /* completed unregister todo */
+               NETREG_RELEASED,         /* called free_netdev */
+               NETREG_DUMMY,            /* dummy device for NAPI poll */
+        } reg_state:8;
+
+        bool dismantle;
+
+        enum {
+                RTNL_LINK_INITIALIZED,
+                RTNL_LINK_INITIALIZING,
+        } rtnl_link_state:16;
+
+        void (*destructor)(struct net_device *dev);
+
+#ifdef CONFIG_NETPOLL
+        struct netpoll_info __rcu       *npinfo;
+#endif
+
+        possible_net_t                  nd_net;
+
+        /* mid-layer private */
+        union {
+                void                                    *ml_priv;
+                struct pcpu_lstats __percpu             *lstats;
+                struct pcpu_sw_netstats __percpu        *tstats;
+                struct pcpu_dstats __percpu             *dstats;
+                struct pcpu_vstats __percpu             *vstats;
+        };
+
+        struct garp_port __rcu  *garp_port;
+        struct mrp_port __rcu   *mrp_port;
+
+        struct device           dev;
+        const struct attribute_group *sysfs_groups[4];
+        const struct attribute_group *sysfs_rx_queue_group;
+
+        const struct rtnl_link_ops *rtnl_link_ops;
+
+        /* for setting kernel sock attribute on TCP connection setup */
+#define GSO_MAX_SIZE            65536
+        unsigned int            gso_max_size;
+#define GSO_MAX_SEGS            65535
+        u16                     gso_max_segs;
+
+#ifdef CONFIG_DCB
+        const struct dcbnl_rtnl_ops *dcbnl_ops;
+#endif
+        u8                      num_tc;
+        struct netdev_tc_txq    tc_to_txq[TC_MAX_QUEUE];
+        u8                      prio_tc_map[TC_BITMASK + 1];
+
+#if IS_ENABLED(CONFIG_FCOE)
+        unsigned int            fcoe_ddp_xid;
+#endif
+#if IS_ENABLED(CONFIG_CGROUP_NET_PRIO)
+        struct netprio_map __rcu *priomap;
+#endif
+        struct phy_device       *phydev;
+        struct lock_class_key   *qdisc_tx_busylock;
+        struct lock_class_key   *qdisc_running_key;
+        bool                    proto_down;
+};
+
+
 
 Linux/net/packet/internal.h
 struct packet_sock {
@@ -449,6 +772,8 @@ struct packet_sock {
 	struct packet_type	prot_hook ____cacheline_aligned_in_smp;
 };
 
+
+
 Linux/net/packet/af_packet.c
 static const struct proto_ops packet_ops = {
 	.family =	PF_PACKET,
@@ -470,70 +795,27 @@ static const struct proto_ops packet_ops = {
 	.mmap =		packet_mmap,
 	.sendpage =	sock_no_sendpage,
 };
+
+
+Linux/net/packet/af_packet.c
 static const struct net_proto_family packet_family_ops = {
 	.family =	PF_PACKET,
 	.create =	packet_create,
 	.owner	=	THIS_MODULE,
 };
-```
 
-EtherateMT calls `socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL))` so `Linux/net/packet/af_packet.c` is used, the `struct proto_ops` from above is used to define the socket virtual functions referencing the functions in `af_packet.c` so that fanout groups and TR/RX rings can be used:
 
-`socket()` Calls:
-```
+For comparison, non af_packet references:
 
-Linux/net/socket.h
-sock_create() > __sock_create()
+Linux/net/ipv4/af_inet.h
+struct proto_ops inet_sockraw_ops
 
-    Linux/net/socket.h
-    > __sock_create() > sock_alloc()
+Linux/net/ipv4/af_inet.h
+struct inet_protosw inetsw_array
 
-        Linux/net/socket.h
-        > sock_alloc()
-        < sock_alloc()
-```
+Linux/net/ipv4/af_inet.h
+struct proto raw_prot
 
-`sendto()` Calls:
-```
-Linux/net/socket.c
-sendto() > sock_sendmsg()
-
-    Linux/net/socket.c
-    sock_sendmsg() >  security_socket_sendmsg()		
-
-        Linux/security/security.c
-        security_socket_sendmsg() > call_int_hook()
-
-            Linux/security/security.c
-            call_int_hook() > return
-
-        Linux/security/security.c
-        security_socket_sendmsg() > return
-
-    Linux/net/source.c
-    sock_sendmsg() > sock_sendmsg_nosec()
-
-        Linux/net/source.c
-        sock_sendmsg_nosec() > sock->ops->sendmsg() > inet_sendmsg()
-
-            // If using IPv4 for example
-            Linux/net/ipv4/af_inet.h
-            inet_sendmsg() >  sock_rps_record_flow()
-
-                Linux/net/sock.h
-                sock_rps_record_flow()
-
-            // If using raw sockets like the original Etherate, transmission processing would start here...
-            Linux/net/can/raw.c
-            raw_sendmsg()
-
-            /* Instead we are using AF_PACKET (which ultimately means PF_PACKET but it forces the Kernel to use
-               af_packet.c) so this is there the process for packet forwarding forks off from the normal Kernel
-               assisted IPV4/6/UDP/TCP protocols:
-            */
-            Linux/net/packet/af_packet.c
-            packet_sendmsg() > tpacket_snd()
-
-               Linux/net/packet/af_packet.c
-               tpacket_snd()
+Linux/net/can/raw.c
+raw_sendmsg()
 ```
