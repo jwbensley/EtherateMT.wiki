@@ -1,5 +1,3 @@
-# Introduction
-
 ### What this Wiki is not about?
 This Wiki is not a definitive guide on how to write high throughput or low latency network based applications for Linux. For more information on that subject the following links may be of use:
 
