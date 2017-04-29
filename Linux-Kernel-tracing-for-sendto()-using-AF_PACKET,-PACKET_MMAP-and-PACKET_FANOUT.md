@@ -45,7 +45,7 @@ packet_sendmsg()
         // And so on...
 ```
 
-Here is a more details breakdown. This was traced out using SystemTap and by reading through the Kernel source. An example SystemTap file can be found here:
+Below is a more detailed breakdown. This was traced out using SystemTap and by reading through the Kernel source. An example SystemTap file can be found here:
 
 
 ```
