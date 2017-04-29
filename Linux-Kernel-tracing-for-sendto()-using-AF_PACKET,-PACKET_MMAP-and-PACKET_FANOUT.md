@@ -48,10 +48,10 @@ packet_sendmsg()
 Below is a more detailed breakdown of the call flow through `af_packet.c` for `AF_PACKET` socket. This was traced out using SystemTap and by reading through the Kernel source. An example SystemTap file can be found [here](https://github.com/jwbensley/EtherateMT/blob/master/af_packet.stp).
 
 
-<pre>
-etherate_mt.c analysis:
+```
+Sending a single packet using PACKET_MMAP with a Tx ring:
 
-    packet_create()
+    packet_create()                            // This is called when we call socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL))
         sk->sk_family = PF_PACKET;
         po->xmit = dev_queue_xmit()            // This will be changed later by the setsockopt(PACKET_QDISC_BYPASS)
         sk->sk_destruct = packet_sock_destruct
@@ -71,12 +71,12 @@ etherate_mt.c analysis:
     
     register_prot_hook()
     
-    packet_setsockopt()         // PACKET_ADD_MEMBERSHIP
-    packet_setsockopt()         // PACKET_QDISC_BYPASS
+    packet_setsockopt()         // setsockopt(PACKET_ADD_MEMBERSHIP)
+    packet_setsockopt()         // setsockopt(PACKET_QDISC_BYPASS)
         po->xmit = val ? packet_direct_xmit
-    packet_setsockopt()         // PACKET_TIMESTAMP
-    packet_setsockopt()         // PACKET_LOSS
-    packet_setsockopt()         // PACKET_TX_RING
+    packet_setsockopt()         // setsockopt(PACKET_TIMESTAMP)
+    packet_setsockopt()         // setsockopt(PACKET_LOSS)
+    packet_setsockopt()         // setsockopt(PACKET_TX_RING)
         packet_set_ring()
             register_prot_hook()
     
@@ -86,7 +86,7 @@ etherate_mt.c analysis:
         fanout_add()
         __fanout_link()
         
-    packet_sendmsg(struct socket *sock, struct msghdr *msg)
+    packet_sendmsg(struct socket *sock, struct msghdr *msg)        // Called by sendto(thd_opt->sock_fd, NULL, 0, 0, NULL, 0)
     
         struct packet_sock *po = pkt_sk(sock->sk);                 // *po == &sk
         tpacket_snd(struct packet_sock *po, struct msghdr *msg)
@@ -201,4 +201,4 @@ If the sk_buff is freed from interrupt context, dev_kfree_skb_irq() is used.
 This delays the actual freeing until the next NET_TX_SOFTIRQ run, by putting the skb on the softnet_data completion_queue.
 This avoids doing frees from interrupt context. 
 */
-</pre>
+```
