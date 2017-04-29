@@ -45,10 +45,10 @@ packet_sendmsg()
         // And so on...
 ```
 
-Below is a more detailed breakdown. This was traced out using SystemTap and by reading through the Kernel source. An example SystemTap file can be found here:
+Below is a more detailed breakdown of the call flow through `af_packet.c` for `AF_PACKET` socket. This was traced out using SystemTap and by reading through the Kernel source. An example SystemTap file can be found [here](https://github.com/jwbensley/EtherateMT/blob/master/af_packet.stp).
 
 
-```
+<pre>
 etherate_mt.c analysis:
 
     packet_create()
@@ -201,4 +201,4 @@ If the sk_buff is freed from interrupt context, dev_kfree_skb_irq() is used.
 This delays the actual freeing until the next NET_TX_SOFTIRQ run, by putting the skb on the softnet_data completion_queue.
 This avoids doing frees from interrupt context. 
 */
-```
+</pre>
