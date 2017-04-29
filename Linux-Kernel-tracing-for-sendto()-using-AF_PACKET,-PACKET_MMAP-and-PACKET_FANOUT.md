@@ -45,3 +45,160 @@ packet_sendmsg()
         // And so on...
 ```
 
+Here is a more details breakdown. This was traced out using SystemTap and by reading through the Kernel source. An example SystemTap file can be found here:
+
+
+```
+etherate_mt.c analysis:
+
+    packet_create()
+        sk->sk_family = PF_PACKET;
+        po->xmit = dev_queue_xmit()            // This will be changed later by the setsockopt(PACKET_QDISC_BYPASS)
+        sk->sk_destruct = packet_sock_destruct
+        po->prot_hook.func = packet_rcv
+        register_prot_hook
+            __fanout_link
+
+    register_prot_hook()
+    
+    packet_setsockopt()
+    
+    packet_bind()
+        packet_do_bind()
+    
+    packet_do_bind()
+        register_prot_hook()
+    
+    register_prot_hook()
+    
+    packet_setsockopt()         // PACKET_ADD_MEMBERSHIP
+    packet_setsockopt()         // PACKET_QDISC_BYPASS
+        po->xmit = val ? packet_direct_xmit
+    packet_setsockopt()         // PACKET_TIMESTAMP
+    packet_setsockopt()         // PACKET_LOSS
+    packet_setsockopt()         // PACKET_TX_RING
+        packet_set_ring()
+            register_prot_hook()
+    
+    register_prot_hook()
+    
+    packet_setsockopt()         // PACKET_FANOUT
+        fanout_add()
+        __fanout_link()
+        
+    packet_sendmsg(struct socket *sock, struct msghdr *msg)
+    
+        struct packet_sock *po = pkt_sk(sock->sk);                 // *po == &sk
+        tpacket_snd(struct packet_sock *po, struct msghdr *msg)
+        
+            struct net_device *dev = packet_cached_dev_get(po)     // return po->cached_dev;
+    
+            do {
+    
+                void *ph = packet_current_frame(po, &po->tx_ring, TP_STATUS_SEND_REQUEST)
+                    packet_current_frame(struct packet_sock *po, struct packet_ring_buffer *rb, int status)
+                        packet_lookup_frame()                      // Returns * to frame with TP_STATUS_SEND_REQUEST
+                            __packet_get_status()
+    
+                void *data;
+    
+                tp_len = tpacket_parse_header(po, ph, size_max, &data);
+                    tpacket_parse_header(struct packet_sock *po, void *frame, int size_max, void **data) // Returns data == ph + headers offset to payload
+    
+                struct sk_buff *skb = sock_alloc_send_skb(&po->sk, hlen + tlen + sizeof(struct sockaddr_ll) + (copylen - dev->hard_header_len), !need_wait, &err);
+    
+                tpacket_fill_skb(po, skb, ph, dev, data, tp_len, proto, addr, hlen, copylen, &sockc)
+                    skb_store_bits()
+                        skb_copy_to_linear_data_offset()
+                            memcpy()                     // Copies bits from kernel buffer to skb
+    
+                packet_pick_tx_queue(dev, skb)
+                    if (ops->ndo_select_queue) {
+                        queue_index = ops->ndo_select_queue(dev, skb, NULL, __packet_pick_tx_queue);
+                        /*
+                        Example with IXGBE drivers,
+                        ops->ndo_select_queue() == ixgbe_select_queue()
+                        When not using FCoE card ixgbe_select_queue() actually falls back to __packet_pick_tx_queue()
+                        */
+                    } else {
+                        queue_index = __packet_pick_tx_queue(dev, skb)    // Here a simple hash; raw_smp_processor_id() % num_tx_queues
+                    }
+                    skb_set_queue_mapping(skb, queue_index);
+    
+                skb->destructor = tpacket_destruct_skb()
+    
+                __packet_set_status()                // TP_STATUS_SENDING
+    
+                err = po->xmit()                     // == packet_direct_xmit()
+                
+                    /*
+                    If PACKET_QDISC_BYPASS was not enabled then this is where we'd call dev_queue_xmit() to place packets
+                    into the queuing discipline. Devices which don't have a Qdisc (e.g. loopback) go directly to dev_hard_start_xmit().
+                    
+                    dev_queue_xmit() -> __dev_queue_xmit() -> dev_hard_start_xmit() -> netdev_start_xmit()...From here on its the same as below.
+                    
+                    dev_queue_xmit() puts the sk_buff on the device queue using the qdisc→enqueue virtual method. 
+                    ...Qdisc stuff happens...
+                    Eventually, the sk_buff is sent with dev_hard_start_xmit() and removed from the Qdisc.
+                    
+                    Instead call packet_direct_xmit() to bypass the queuing disciplines (if Kernel version is > 4.1)
+                    */
+                    
+                    packet_direct_xmit()
+                    
+                        netdev_start_xmit()
+                    
+                            struct net_device_ops *ops = dev->netdev_ops;
+                    
+                            __netdev_start_xmit()
+                    
+                                ops->ndo_start_xmit(skb, dev)     // This will ultimately lead to the device/driver specific DMA function
+                    
+                                /*
+                                Example with IXGBE drivers, po->cached_dev->netdev_ops->ndo_start_xmit == 
+                                static const struct net_device_ops ixgbe_netdev_ops.ndo_start_xmit which== ixgbe_xmit_frame(struct sk_buff *skb, struct net_device *netdev)
+                                
+                                ixgbe_xmit_frame(skb, dev)
+                                
+                                    __ixgbe_xmit_frame(skb, netdev, NULL)
+                                
+                                        // netdev_tx_t = NETDEV_TX_OK on success, which is passed back up to err = po->xmit() above
+                                        // netdev_tx_t ixgbe_xmit_frame_ring()
+                                        ixgbe_xmit_frame_ring(skb, adapter, tx_ring)
+                                
+                                            struct ixgbe_tx_buffer *first->skb = skb
+                                
+                                            ixgbe_tx_map(tx_ring, first, hdr_len)
+                                
+                                                dma_addr_t dma = dma_map_single(tx_ring->dev, skb->data, size, DMA_TO_DEVICE)
+                                                for {
+                                                    while  {
+                                                        // Fill TX descriptors with SKB info (size, location etc)
+                                                    }
+                                                }
+                                
+                                                netdev_tx_sent_queue(txring_txq(tx_ring), first->bytecount);
+                                
+                                                writel(i, tx_ring->tail)     // Trigger the NIC to DMA the SKB (by reading the info from the TX descriptors)
+                                */
+                                
+    
+                packet_increment_head(&po->tx_ring)
+    
+            } while (likely((ph != NULL) || (need_wait && packet_read_pending(&po->tx_ring))));
+                            
+
+
+// Post transmit packet clean up...
+
+tpacket_destruct_skb(struct sk_buff *skb)      // tpacket_destruct_skb is the registered callback/handles for post Tx cleanup
+    __packet_set_status(po, ph, TP_STATUS_AVAILABLE | ts);
+
+/*
+The device driver's hard_start_xmit function will generate one or more commands to the network device for scheduling transfer of the buffer.
+After a while, the network device replies that it's done. This triggers freeing of the sk_buff.
+If the sk_buff is freed from interrupt context, dev_kfree_skb_irq() is used.
+This delays the actual freeing until the next NET_TX_SOFTIRQ run, by putting the skb on the softnet_data completion_queue.
+This avoids doing frees from interrupt context. 
+*/
+```
