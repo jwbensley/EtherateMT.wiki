@@ -1,46 +1,46 @@
 Below is a high level view of the call flow executed to send packets from a Tx ring when using `PACKET_MMAP` on Kernel version 4.4.0. A `do` loop runs which `memcpy()`'s each packet in the Tx ring (with `TP_STATUS_SEND_REQUEST`) into an `sk_buff` in Kernel memory. The `sk_buff` is then queued for transmission and the Tx function called. The loop then starts over if there are more packets in the Tx ring waiting to be transmitted (the next item in the ring buffer has status `TP_STATUS_SEND_REQUEST`).
 
-```
-packet_sendmsg()
+```c
+packet_sendmsg();
 
-    tpacket_snd()
+    tpacket_snd();
     
         // Start of do{} loop
-        packet_current_frame()
-            packet_lookup_frame()
-                __packet_get_status()
+        packet_current_frame();
+            packet_lookup_frame();
+                __packet_get_status();
                 
-        tpacket_fill_skb()
+        tpacket_fill_skb();
                 
-        packet_pick_tx_queue()
-            __packet_pick_tx_queue()
+        packet_pick_tx_queue();
+            __packet_pick_tx_queue();
         
-        __packet_set_status()
+        __packet_set_status();
         
-        packet_direct_xmit()
-            netdev_start_xmit()
-                __netdev_start_xmit()
+        packet_direct_xmit();
+            netdev_start_xmit();
+                __netdev_start_xmit();
         
-        packet_increment_head()
+        packet_increment_head();
         
 
         // Start of do{} loop
-        packet_current_frame()
-            packet_lookup_frame()
-                __packet_get_status()
+        packet_current_frame();
+            packet_lookup_frame();
+                __packet_get_status();
                 
-        tpacket_fill_skb()
+        tpacket_fill_skb();
         
-        packet_pick_tx_queue()
-            __packet_pick_tx_queue()
+        packet_pick_tx_queue();
+            __packet_pick_tx_queue();
         
-        __packet_set_status()
+        __packet_set_status();
         
-        packet_direct_xmit()
-            netdev_start_xmit()
-                __netdev_start_xmit()
+        packet_direct_xmit();
+            netdev_start_xmit();
+                __netdev_start_xmit();
         
-        packet_increment_head()
+        packet_increment_head();
 
         // And so on...
 ```
@@ -48,88 +48,88 @@ packet_sendmsg()
 Below is a more detailed breakdown of the call flow through `af_packet.c` for `AF_PACKET` socket. This was traced out using SystemTap and by reading through the Kernel source. An example SystemTap file can be found [here](https://github.com/jwbensley/EtherateMT/blob/master/af_packet.stp).
 
 
-```
-Sending a single packet using PACKET_MMAP with a Tx ring:
+```c
+// Sending a single packet using PACKET_MMAP with a Tx ring:
 
-    packet_create()                            // This is called when we call socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL))
+    packet_create();                           // This is called when we call socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL))
         sk->sk_family = PF_PACKET;
-        po->xmit = dev_queue_xmit()            // This will be changed later by the setsockopt(PACKET_QDISC_BYPASS)
-        sk->sk_destruct = packet_sock_destruct
-        po->prot_hook.func = packet_rcv
-        register_prot_hook
-            __fanout_link
+        po->xmit = dev_queue_xmit();           // This will be changed later by the setsockopt(PACKET_QDISC_BYPASS)
+        sk->sk_destruct = packet_sock_destruct;
+        po->prot_hook.func = packet_rcv;
+        register_prot_hook();
+            __fanout_link();
 
-    register_prot_hook()
+    register_prot_hook();
     
-    packet_setsockopt()
+    packet_setsockopt();
     
-    packet_bind()
-        packet_do_bind()
+    packet_bind();
+        packet_do_bind();
     
-    packet_do_bind()
-        register_prot_hook()
+    packet_do_bind();
+        register_prot_hook();
     
-    register_prot_hook()
+    register_prot_hook();
     
-    packet_setsockopt()         // setsockopt(PACKET_ADD_MEMBERSHIP)
-    packet_setsockopt()         // setsockopt(PACKET_QDISC_BYPASS)
-        po->xmit = val ? packet_direct_xmit
-    packet_setsockopt()         // setsockopt(PACKET_TIMESTAMP)
-    packet_setsockopt()         // setsockopt(PACKET_LOSS)
-    packet_setsockopt()         // setsockopt(PACKET_TX_RING)
-        packet_set_ring()
-            register_prot_hook()
+    packet_setsockopt();         // setsockopt(PACKET_ADD_MEMBERSHIP)
+    packet_setsockopt();         // setsockopt(PACKET_QDISC_BYPASS)
+        po->xmit = val ? packet_direct_xmit;
+    packet_setsockopt();         // setsockopt(PACKET_TIMESTAMP)
+    packet_setsockopt();         // setsockopt(PACKET_LOSS)
+    packet_setsockopt();         // setsockopt(PACKET_TX_RING)
+        packet_set_ring();
+            register_prot_hook();
     
-    register_prot_hook()
+    register_prot_hook();
     
-    packet_setsockopt()         // PACKET_FANOUT
-        fanout_add()
-        __fanout_link()
+    packet_setsockopt();         // PACKET_FANOUT
+        fanout_add();
+        __fanout_link();
         
-    packet_sendmsg(struct socket *sock, struct msghdr *msg)        // Called by sendto(thd_opt->sock_fd, NULL, 0, 0, NULL, 0)
+    packet_sendmsg(struct socket *sock, struct msghdr *msg);        // Called by sendto(thd_opt->sock_fd, NULL, 0, 0, NULL, 0)
     
-        struct packet_sock *po = pkt_sk(sock->sk);                 // *po == &sk
-        tpacket_snd(struct packet_sock *po, struct msghdr *msg)
+        struct packet_sock *po = pkt_sk(sock->sk);                  // *po == &sk
+        tpacket_snd(struct packet_sock *po, struct msghdr *msg);
         
-            struct net_device *dev = packet_cached_dev_get(po)     // return po->cached_dev;
+            struct net_device *dev = packet_cached_dev_get(po);     // return po->cached_dev;
     
             do {
     
-                void *ph = packet_current_frame(po, &po->tx_ring, TP_STATUS_SEND_REQUEST)
-                    packet_current_frame(struct packet_sock *po, struct packet_ring_buffer *rb, int status)
-                        packet_lookup_frame()                      // Returns * to frame with TP_STATUS_SEND_REQUEST
-                            __packet_get_status()
+                void *ph = packet_current_frame(po, &po->tx_ring, TP_STATUS_SEND_REQUEST);
+                    packet_current_frame(struct packet_sock *po, struct packet_ring_buffer *rb, int status);
+                        packet_lookup_frame();                      // Returns * to frame with TP_STATUS_SEND_REQUEST
+                            __packet_get_status();
     
                 void *data;
     
                 tp_len = tpacket_parse_header(po, ph, size_max, &data);
-                    tpacket_parse_header(struct packet_sock *po, void *frame, int size_max, void **data) // Returns data == ph + headers offset to payload
+                    tpacket_parse_header(struct packet_sock *po, void *frame, int size_max, void **data); // Returns data == ph + headers offset to payload
     
                 struct sk_buff *skb = sock_alloc_send_skb(&po->sk, hlen + tlen + sizeof(struct sockaddr_ll) + (copylen - dev->hard_header_len), !need_wait, &err);
     
-                tpacket_fill_skb(po, skb, ph, dev, data, tp_len, proto, addr, hlen, copylen, &sockc)
-                    skb_store_bits()
-                        skb_copy_to_linear_data_offset()
-                            memcpy()                     // Copies bits from kernel buffer to skb
+                tpacket_fill_skb(po, skb, ph, dev, data, tp_len, proto, addr, hlen, copylen, &sockc);
+                    skb_store_bits();
+                        skb_copy_to_linear_data_offset();
+                            memcpy();                              // Copies bits from kernel buffer to skb
     
-                packet_pick_tx_queue(dev, skb)
+                packet_pick_tx_queue(dev, skb);
                     if (ops->ndo_select_queue) {
                         queue_index = ops->ndo_select_queue(dev, skb, NULL, __packet_pick_tx_queue);
                         /*
                         Example with IXGBE drivers,
-                        ops->ndo_select_queue() == ixgbe_select_queue()
+                        ops->ndo_select_queue() == ixgbe_select_queue();
                         When not using FCoE card ixgbe_select_queue() actually falls back to __packet_pick_tx_queue()
                         */
                     } else {
-                        queue_index = __packet_pick_tx_queue(dev, skb)    // Here a simple hash; raw_smp_processor_id() % num_tx_queues
+                        queue_index = __packet_pick_tx_queue(dev, skb);    // Here a simple hash; raw_smp_processor_id() % num_tx_queues
                     }
                     skb_set_queue_mapping(skb, queue_index);
     
-                skb->destructor = tpacket_destruct_skb()
+                skb->destructor = tpacket_destruct_skb();
     
-                __packet_set_status()                // TP_STATUS_SENDING
+                __packet_set_status();                             // TP_STATUS_SENDING
     
-                err = po->xmit()                     // == packet_direct_xmit()
+                err = po->xmit();                                  // == packet_direct_xmit()
                 
                     /*
                     If PACKET_QDISC_BYPASS was not enabled then this is where we'd call dev_queue_xmit() to place packets
@@ -144,33 +144,33 @@ Sending a single packet using PACKET_MMAP with a Tx ring:
                     Instead call packet_direct_xmit() to bypass the queuing disciplines (if Kernel version is > 4.1)
                     */
                     
-                    packet_direct_xmit()
+                    packet_direct_xmit();
                     
-                        netdev_start_xmit()
+                        netdev_start_xmit();
                     
                             struct net_device_ops *ops = dev->netdev_ops;
                     
-                            __netdev_start_xmit()
+                            __netdev_start_xmit();
                     
-                                ops->ndo_start_xmit(skb, dev)     // This will ultimately lead to the device/driver specific DMA function
+                                ops->ndo_start_xmit(skb, dev);       // This will ultimately lead to the device/driver specific DMA function
                     
                                 /*
                                 Example with IXGBE drivers, po->cached_dev->netdev_ops->ndo_start_xmit == 
                                 static const struct net_device_ops ixgbe_netdev_ops.ndo_start_xmit which== ixgbe_xmit_frame(struct sk_buff *skb, struct net_device *netdev)
                                 
-                                ixgbe_xmit_frame(skb, dev)
+                                ixgbe_xmit_frame(skb, dev);
                                 
-                                    __ixgbe_xmit_frame(skb, netdev, NULL)
+                                    __ixgbe_xmit_frame(skb, netdev, NULL);
                                 
                                         // netdev_tx_t = NETDEV_TX_OK on success, which is passed back up to err = po->xmit() above
                                         // netdev_tx_t ixgbe_xmit_frame_ring()
-                                        ixgbe_xmit_frame_ring(skb, adapter, tx_ring)
+                                        ixgbe_xmit_frame_ring(skb, adapter, tx_ring);
                                 
-                                            struct ixgbe_tx_buffer *first->skb = skb
+                                            struct ixgbe_tx_buffer *first->skb = skb;
                                 
-                                            ixgbe_tx_map(tx_ring, first, hdr_len)
+                                            ixgbe_tx_map(tx_ring, first, hdr_len);
                                 
-                                                dma_addr_t dma = dma_map_single(tx_ring->dev, skb->data, size, DMA_TO_DEVICE)
+                                                dma_addr_t dma = dma_map_single(tx_ring->dev, skb->data, size, DMA_TO_DEVICE);
                                                 for {
                                                     while  {
                                                         // Fill TX descriptors with SKB info (size, location etc)
@@ -179,11 +179,11 @@ Sending a single packet using PACKET_MMAP with a Tx ring:
                                 
                                                 netdev_tx_sent_queue(txring_txq(tx_ring), first->bytecount);
                                 
-                                                writel(i, tx_ring->tail)     // Trigger the NIC to DMA the SKB (by reading the info from the TX descriptors)
+                                                writel(i, tx_ring->tail);     // Trigger the NIC to DMA the SKB (by reading the info from the TX descriptors)
                                 */
                                 
     
-                packet_increment_head(&po->tx_ring)
+                packet_increment_head(&po->tx_ring);
     
             } while (likely((ph != NULL) || (need_wait && packet_read_pending(&po->tx_ring))));
                             
