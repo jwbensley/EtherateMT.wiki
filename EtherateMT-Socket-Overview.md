@@ -4,7 +4,7 @@ A socket queue is defined by `struct sk_buff_head`, which includes a head and a 
 
 Equally the default transmit queue size is stored in `/proc/sys/net/core/wmem_default` and can be read with `getsockopt(SO_SNDBUF)`. `sk->sk_wmem_alloc` contains the byte count of the transmit queue contents and `sk->sndbuf` stores the size of the send queue.
 
-The maximum send and receive queue sizes are stored in `/proc/sys/net/core/wmem_max` and `/proc/sys/net/core/rmem_max` respectively. These maximums can be overridden by calling `setsockopt(SO_RCVBUFFORCE)` and setsockopt(SO_SNDBUFFORCE)`.
+The maximum send and receive queue sizes are stored in `/proc/sys/net/core/wmem_max` and `/proc/sys/net/core/rmem_max` respectively. These maximums can be overridden by calling `setsockopt(SO_RCVBUFFORCE)` and `setsockopt(SO_SNDBUFFORCE)`.
 
 One can change the default and max settings on the system using:
 ```
