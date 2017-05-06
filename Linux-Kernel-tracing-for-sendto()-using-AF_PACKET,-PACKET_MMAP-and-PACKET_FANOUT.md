@@ -81,6 +81,8 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
     packet_setsockopt();         // setsockopt(PACKET_LOSS)
     packet_setsockopt();         // setsockopt(PACKET_TX_RING)
         packet_set_ring();
+            rb->frame_size = req->tp_frame_size;
+            po->tp_hdrlen = TPACKET2_HDRLEN;
             register_prot_hook();
     
     register_prot_hook();
@@ -92,10 +94,11 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
     // Called by sendto(thd_opt->sock_fd, NULL, 0, 0, NULL, 0)
     packet_sendmsg(struct socket *sock, struct msghdr *msg);
     
-        struct packet_sock *po = pkt_sk(sock->sk);                  // *po == &sk
+        struct packet_sock *po = pkt_sk(sock->sk);  // *po == &sk
         tpacket_snd(struct packet_sock *po, struct msghdr *msg);
         
-            struct net_device *dev = packet_cached_dev_get(po);     // return po->cached_dev;
+            // returns po->cached_dev;
+            struct net_device *dev = packet_cached_dev_get(po);
     
             do {
     
@@ -109,6 +112,7 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
                 tp_len = tpacket_parse_header(po, ph, size_max, &data);
 
                     // Returns data == ph + headers offset to payload
+                    // off = po->tp_hdrlen - sizeof(struct sockaddr_ll);
                     tpacket_parse_header(struct packet_sock *po, void *frame, int size_max, void **data);
     
                 struct sk_buff *skb = sock_alloc_send_skb(&po->sk, hlen + tlen + sizeof(struct sockaddr_ll) + (copylen - dev->hard_header_len), !need_wait, &err);
@@ -158,7 +162,8 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
                     
                             __netdev_start_xmit();
                     
-                                ops->ndo_start_xmit(skb, dev);       // This will ultimately lead to the device/driver specific DMA function
+                                // This will ultimately lead to the device/driver specific DMA function:
+                                ops->ndo_start_xmit(skb, dev);
                     
                                 /*
                                 Example with IXGBE drivers, po->cached_dev->netdev_ops->ndo_start_xmit == 
