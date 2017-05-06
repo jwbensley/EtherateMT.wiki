@@ -51,9 +51,12 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
 ```c
 // Sending a single packet using PACKET_MMAP with a Tx ring:
 
-    packet_create();                           // This is called when we call socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL))
+    // This is called when we call socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL))
+    packet_create();
+
         sk->sk_family = PF_PACKET;
-        po->xmit = dev_queue_xmit();           // This will be changed later by the setsockopt(PACKET_QDISC_BYPASS)
+        // The xmit virtual function will be changed later by setsockopt(PACKET_QDISC_BYPASS)
+        po->xmit = dev_queue_xmit();
         sk->sk_destruct = packet_sock_destruct;
         po->prot_hook.func = packet_rcv;
         register_prot_hook();
@@ -86,7 +89,8 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
         fanout_add();
         __fanout_link();
         
-    packet_sendmsg(struct socket *sock, struct msghdr *msg);        // Called by sendto(thd_opt->sock_fd, NULL, 0, 0, NULL, 0)
+    // Called by sendto(thd_opt->sock_fd, NULL, 0, 0, NULL, 0)
+    packet_sendmsg(struct socket *sock, struct msghdr *msg);
     
         struct packet_sock *po = pkt_sk(sock->sk);                  // *po == &sk
         tpacket_snd(struct packet_sock *po, struct msghdr *msg);
@@ -97,20 +101,22 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
     
                 void *ph = packet_current_frame(po, &po->tx_ring, TP_STATUS_SEND_REQUEST);
                     packet_current_frame(struct packet_sock *po, struct packet_ring_buffer *rb, int status);
-                        packet_lookup_frame();                      // Returns * to frame with TP_STATUS_SEND_REQUEST
+                        packet_lookup_frame();  // Returns * to frame with TP_STATUS_SEND_REQUEST
                             __packet_get_status();
     
                 void *data;
     
                 tp_len = tpacket_parse_header(po, ph, size_max, &data);
-                    tpacket_parse_header(struct packet_sock *po, void *frame, int size_max, void **data); // Returns data == ph + headers offset to payload
+
+                    // Returns data == ph + headers offset to payload
+                    tpacket_parse_header(struct packet_sock *po, void *frame, int size_max, void **data);
     
                 struct sk_buff *skb = sock_alloc_send_skb(&po->sk, hlen + tlen + sizeof(struct sockaddr_ll) + (copylen - dev->hard_header_len), !need_wait, &err);
     
                 tpacket_fill_skb(po, skb, ph, dev, data, tp_len, proto, addr, hlen, copylen, &sockc);
                     skb_store_bits();
                         skb_copy_to_linear_data_offset();
-                            memcpy();                              // Copies bits from kernel buffer to skb
+                            memcpy();   // Copies bits from mmap ring buffer to skb
     
                 packet_pick_tx_queue(dev, skb);
                     if (ops->ndo_select_queue) {
