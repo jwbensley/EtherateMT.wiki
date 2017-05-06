@@ -1,4 +1,10 @@
-Below is a high level view of the call flow executed to send packets from a Tx ring when using `PACKET_MMAP` on Kernel version 4.4.0. A `do` loop runs which `memcpy()`'s each packet in the Tx ring (with `TP_STATUS_SEND_REQUEST`) into an `sk_buff` in Kernel memory. The `sk_buff` is then queued for transmission and the Tx function called. The loop then starts over if there are more packets in the Tx ring waiting to be transmitted (the next item in the ring buffer has status `TP_STATUS_SEND_REQUEST`).
+Below is a high level view of the call flow executed to send packets from a Tx ring when using `PACKET_MMAP` on Kernel version 4.10.x. A `do` loop runs which `memcpy()`'s each packet in the Tx ring (with `TP_STATUS_SEND_REQUEST`) into an `sk_buff` in Kernel memory. The `sk_buff` is then queued for transmission and the virtual Tx function called. The loop then starts over if there are more packets in the Tx ring waiting to be transmitted (the next item in the ring buffer has status `TP_STATUS_SEND_REQUEST`).
+
+Points of note:
+* Each frame is `memcpy()`'ed into an `sk_buff` in Kernel memory from the Tx ring. This means a copy overhead is incurred per frame.
+* The Tx ring space and `sk_buff` remain occupied until the frames is transmitted by the NIC.
+* Limiting factors on the Tx rate are the number of frames in the Tx ring, the size of the socket Tx queue (`sk->sk_sndbuf`), the size of the Tx queue from Kernel to NIC (`txqueuelen`).
+
 
 ```c
 packet_sendmsg();
