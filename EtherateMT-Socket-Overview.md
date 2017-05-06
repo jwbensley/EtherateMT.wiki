@@ -6,6 +6,8 @@ Equally the default transmit queue size is stored in `/proc/sys/net/core/wmem_de
 
 The maximum send and receive queue sizes are stored in `/proc/sys/net/core/wmem_max` and `/proc/sys/net/core/rmem_max` respectively. These maximums can be overridden by calling `setsockopt(SO_RCVBUFFORCE)` and `setsockopt(SO_SNDBUFFORCE)`.
 
+Note: The kernel doubles the `SO_SNDBUF` and `SO_RCVBUF` values (to allow space for bookkeeping overhead) when it is set using setsockopt(2), and this doubled value is returned by getsockopt(2).
+
 One can change the default and max settings on the system using:
 ```
 $ sudo sysctl -w net.core.wmem_default=8388608
