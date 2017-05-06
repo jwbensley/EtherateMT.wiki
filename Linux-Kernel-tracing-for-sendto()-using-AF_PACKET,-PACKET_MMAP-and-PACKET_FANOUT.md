@@ -116,7 +116,11 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
                     tpacket_parse_header(struct packet_sock *po, void *frame, int size_max, void **data);
     
                 struct sk_buff *skb = sock_alloc_send_skb(&po->sk, hlen + tlen + sizeof(struct sockaddr_ll) + (copylen - dev->hard_header_len), !need_wait, &err);
-    
+                    sock_alloc_send_pskb()
+                        // Here the socket tx queue is checked for space:
+                        // if (sk_wmem_alloc_get(sk) < sk->sk_sndbuf) {}
+                        // returns struct sk_buff *
+
                 tpacket_fill_skb(po, skb, ph, dev, data, tp_len, proto, addr, hlen, copylen, &sockc);
                     skb_store_bits();
                         skb_copy_to_linear_data_offset();
