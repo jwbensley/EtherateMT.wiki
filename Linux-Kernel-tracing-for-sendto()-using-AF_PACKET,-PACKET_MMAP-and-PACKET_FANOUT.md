@@ -2,13 +2,14 @@ Below is a high level view of the call flow executed to send packets from a Tx r
 
 Points of note:
 * Each frame is `memcpy()`'ed into an `sk_buff` in Kernel memory from the Tx ring. This means a copy overhead is incurred per frame.
-* The Tx ring space and `sk_buff` remain occupied until the frames is transmitted by the NIC.
+* The Tx ring space and `sk_buff` remain occupied until the frames are transmitted by the NIC.
 * Kernel's with version > 3.3.x and supporting drivers may have BQL active which might reduce the Kernel Tx queue size `txqueuelen` automatically to improve latency at the cost of throughput.
-* Limiting factors on the Tx rate with regards to queues/buffers can be:
- * The number of frames in the PACKET_MMAP Tx ring (increasing the ring size can help with NIC starvation)
- * The size of the socket Tx queue `sk->sk_sndbuf` (increasing the socket queue can help with NIC starvation)
- * The size of the Tx queue in the Kernel (the QDISC queue size) `txqueuelen` (increasing the QDISC length can help with NIC starvation)
- * The size of the Tx queue on the NIC controlled by the driver with `ethtool` (increasing the Tx buffer can help to drain available Tx descriptors)
+* Limiting factors on the Tx rate with regards to queues/buffers in order of operations can be:
+    * The number of frames in the PACKET_MMAP Tx ring (increasing the ring size can help with NIC starvation)
+    * The size of the socket Tx queue `sk->sk_sndbuf` (increasing the socket queue can help with NIC starvation)
+    * The size of the Tx queue in the Kernel (the QDISC queue size, if QDISC bypass is not enabled) `txqueuelen` (increasing the QDISC length can help with NIC starvation)
+    * The size of the Tx queue on the NIC controlled by the driver with `ethtool` (increasing the Tx buffer can help to drain available Tx descriptors)
+    * Adversely, an increase in any buffer can introduce bufferbloat and reduce through (increasing NIC starvation)
 
 
 ```c
