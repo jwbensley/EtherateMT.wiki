@@ -158,8 +158,10 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
                 err = po->xmit();                                  // == packet_direct_xmit()
                 
                     /*
-                    If PACKET_QDISC_BYPASS was not enabled then this is where we'd call dev_queue_xmit() to place packets
-                    into the queuing discipline. Devices which don't have a Qdisc (e.g. loopback) go directly to dev_hard_start_xmit().
+                    If PACKET_QDISC_BYPASS was not enabled then this is where we'd call
+                    dev_queue_xmit() to place packets into the queuing discipline.
+                    Devices which don't have a Qdisc (e.g. loopback) go directly to
+                    dev_hard_start_xmit().
                     
                     dev_queue_xmit() -> __dev_queue_xmit() -> dev_hard_start_xmit() -> netdev_start_xmit()...From here on its the same as below.
                     
@@ -205,8 +207,9 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
                                                 }
                                 
                                                 netdev_tx_sent_queue(txring_txq(tx_ring), first->bytecount);
-                                
-                                                writel(i, tx_ring->tail);     // Trigger the NIC to DMA the SKB (by reading the info from the TX descriptors)
+
+                                                // Trigger the NIC to DMA the SKB (by reading the info from the TX descriptors)
+                                                writel(i, tx_ring->tail);
                                 */
                                 
     
@@ -218,7 +221,13 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
 
 // Post transmit packet clean up...
 
-tpacket_destruct_skb(struct sk_buff *skb)      // tpacket_destruct_skb is the registered callback/handles for post Tx cleanup
+// tpacket_destruct_skb is the registered callback/handles for post Tx cleanup
+tpacket_destruct_skb(struct sk_buff *skb)
+
+    ts = __packet_set_timestamp(po, ph, skb);
+        tpacket_get_timestamp(skb, &ts, po->tp_tstamp)
+        // return TP_STATUS_TS_RAW_HARDWARE;
+
     __packet_set_status(po, ph, TP_STATUS_AVAILABLE | ts);
 
 /*
