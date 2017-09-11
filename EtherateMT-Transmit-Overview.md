@@ -7,7 +7,7 @@ This is a high level description of the path network data takes from a user-land
 1. Data passes through the socket subsystem on to the socket’s protocol family system (in the EtherateMT case, `AF_PACKET` which is defined in `af_packet.c`):
 `sendto()` > `sock_sendmsg()` > `sock_sendmsg_nosec()` > `sock->ops->sendmsg()` = `packet_sendmsg()` > `tpacket_snd()` (this lands processing of the `sendto()` call in `af_packet.c`).
 
-1. The output queue is chosen using XPS (if enabled) or a hash function is used. In the case of IXBGE drivers for example, when not using FCoE, `ixgbe_select_queue()` actually falls back to the same hash function `__packet_pick_tx_queue()`. Processing is in Kernel-land now and using a CPU assigned by XPS (if configured). spin locks are used in af_packet.c which means that the Kernel thread (processing this `sendto()` call) is stalling the CPU thread even though EtherateMT called `sendto(..., MSG_DONTWAIT, ...)`.
+1. The output queue is chosen using XPS (if enabled) or a hash function is used. In the case of IXBGE drivers for example, when not using FCoE, `ixgbe_select_queue()` actually falls back to the same hash function `__packet_pick_tx_queue()`. Processing is in Kernel-land now and using a CPU assigned by XPS (if configured); spin locks are used in af_packet.c (mostly for Rx rather than Tx) which means that the Kernel thread (processing this `sendto()` call) is stalling the CPU thread even though EtherateMT called `sendto(..., MSG_DONTWAIT, ...)`. From near to the start of `tpacket_snd()` the `packet_sock` struct is locked with `mutex_lock(&po->pg_vec_lock);` (which contains the Tx/Rx rings) until after the do loop has completed emptying the Tx ring.
 
 1. The packet socket transmit function is called `po->xmit()`.
 
