@@ -13,3 +13,5 @@ One can change the default and max settings on the system using:
 $ sudo sysctl -w net.core.wmem_default=8388608
 $ sudo sysctl -w net.core.wmem_max=8388608
 ```
+
+`packet_release()` which is called when the `AF_PACKET` socket is closed `close(int socket_fd)` creates a mutex lock brielfy with `mutex_lock(&net->packet.sklist_lock);` whilst the socket is deleted.
