@@ -30,3 +30,9 @@ This is a high level description of the path network data takes from a user-land
 1. The driver’s registered IRQ handler for transmit completion runs. For many devices this handler simply triggers the NAPI poll loop to start running via the `NET_RX` softirq.
 
 1. The poll function runs via a softIRQ and calls down into the driver to unmap DMA regions and free packet data (`sk_buff`'s can now be freed which in turn will free up data in the socket queue).
+
+When sending data at a high rate the `NET_RX` IRQ can be seen to be using a lot of CPU cycles. This is because the post Tx packet cleanup process is performed when a `NET_RX` IRQ is fired off, not a `NET_TX` IRQ (for example, deleting `skb`'s and setting the packet block status for a successfully Tx'ed packet within the `PACKET_MMAP` ring to `TP_STATUS_AVAILABLE`). This happens in `tpacket_destruct_skb()`.
+
+`tpacket_snd()` is the only function is the send path which uses a mutex lock. From near to the start of `tpacket_snd()` the `packet_sock` struct is locked with `mutex_lock(&po->pg_vec_lock);` (which contains the Tx/Rx rings) until after the do loop has completed emptying the Tx ring.
+
+Why can spin locks be seen when sending data at a high rate (meaning a high number of `NET_RX` IRQs are being processed), isn't the Tx path lock free?
