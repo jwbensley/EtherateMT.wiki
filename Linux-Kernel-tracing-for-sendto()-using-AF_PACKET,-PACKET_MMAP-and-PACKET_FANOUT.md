@@ -184,9 +184,11 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
                                 ops->ndo_start_xmit(skb, dev);
                     
                                 /*
-                                Example with IXGBE drivers, po->cached_dev->netdev_ops->ndo_start_xmit == 
-                                static const struct net_device_ops ixgbe_netdev_ops.ndo_start_xmit which== ixgbe_xmit_frame(struct sk_buff *skb, struct net_device *netdev)
-                                
+                                Example with IXGBE drivers;
+                                po->cached_dev->netdev_ops->ndo_start_xmit == 
+                                     static const struct net_device_ops ixgbe_netdev_ops.ndo_start_xmit ==
+                                        ixgbe_xmit_frame(struct sk_buff *skb, struct net_device *netdev)
+                                */
                                 ixgbe_xmit_frame(skb, dev);
                                 
                                     __ixgbe_xmit_frame(skb, netdev, NULL);
@@ -210,7 +212,6 @@ Below is a more detailed breakdown of the call flow through `af_packet.c` for `A
 
                                                 // Trigger the NIC to DMA the SKB (by reading the info from the TX descriptors)
                                                 writel(i, tx_ring->tail);
-                                */
                                 
     
                 packet_increment_head(&po->tx_ring);
