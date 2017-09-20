@@ -1,5 +1,5 @@
 * [Introduction](Introduction)
-* References
+* [References](References)
 * EtherateMT Design Notes and Usage:
     * [EtherateMT Design Overview](EtherateMT-Design-Overview)
     * [EtherateMT Socket Overview](EtherateMT-Socket-Overview)
