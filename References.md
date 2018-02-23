@@ -15,9 +15,12 @@
 * https://www.coverfire.com/articles/queueing-in-the-linux-network-stack/
 
 
-## TC and QDISCs:
-* http://lartc.org/howto/index.html
-* http://tldp.org/HOWTO/Traffic-Control-HOWTO/
+## PACKET_MMAP and PACKET_TX_RING/PACKET_RX_RING:
+* https://www.kernel.org/doc/Documentation/networking/packet_mmap.txt
+
+
+## Packet processing timing and locks in the Kernel:
+* https://lwn.net/Articles/629155/
 
 
 ## SK Buffs:
@@ -27,5 +30,6 @@
 * https://lwn.net/Articles/615243/
 
 
-## Packet processing timing and locks in the Kernel:
-* https://lwn.net/Articles/629155/
+## TC and QDISCs:
+* http://lartc.org/howto/index.html
+* http://tldp.org/HOWTO/Traffic-Control-HOWTO/
