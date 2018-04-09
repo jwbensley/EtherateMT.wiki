@@ -20,12 +20,12 @@ Write buffer size set to 425984 bytes
 This is because the interface Tx queue is too long (it's not draining quick enough). Check and reduce the interface Tx queue length (assuming the interface name is "ens2f0") with either:  
 ```
 bensley@ubuntu-laptop:~$ ip link show dev ens2f0
-2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT qlen 1000
+2: ens2f0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT qlen 1000
 
 bensley@ubuntu-laptop:~$ sudo ip link set txqueuelen 250 dev ens2f0
 
 bensley@ubuntu-laptop:~$ ip link show dev ens2f0
-2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT qlen 250
+2: ens2f0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT qlen 250
 ```
 or  
 ```
