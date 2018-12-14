@@ -3,6 +3,8 @@ This Wiki is not a definitive guide on how to write high throughput or low laten
 
 https://www.kernel.org/doc/Documentation/networking/packet_mmap.txt
 
+https://github.com/torvalds/linux/blob/master/Documentation/networking/packet_mmap.txt
+
 https://sites.google.com/site/packetmmap/
 
 http://www.linuxjournal.com/article/6345?page=0,1
