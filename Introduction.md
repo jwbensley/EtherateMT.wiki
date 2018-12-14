@@ -5,6 +5,8 @@ https://www.kernel.org/doc/Documentation/networking/packet_mmap.txt
 
 https://github.com/torvalds/linux/blob/master/Documentation/networking/packet_mmap.txt
 
+https://elixir.bootlin.com/linux/latest/source/net/packet/af_packet.c
+
 https://sites.google.com/site/packetmmap/
 
 http://www.linuxjournal.com/article/6345?page=0,1
